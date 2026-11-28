@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Stacks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a catalogue shelf. Top bar, filter rail, cards numbered like library call numbers, slide-in panel for view/edit. */
+:root{
+  --bg:#eceef2; --surface:#ffffff; --ink:#14181f; --mute:#5d6675; --line:#d5d9e1; --accent:#d8381d; --accent-ink:#ffffff; --wash:#e2e5ec;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--surface:#171b23;--ink:#eef0f4;--mute:#98a1b1;--line:#2a303c;--accent:#ff6a4d;--accent-ink:#1a0b07;--wash:#1f2530;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1218;--surface:#171b23;--ink:#eef0f4;--mute:#98a1b1;--line:#2a303c;--accent:#ff6a4d;--accent-ink:#1a0b07;--wash:#1f2530;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{min-height:100%;display:flex;flex-direction:column}
+header.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid var(--line);background:var(--surface)}
+.logo{font:800 24px/1 var(--display);letter-spacing:-.02em;margin-right:auto;display:flex;align-items:baseline;gap:10px}
+.logo small{font:500 12px var(--mono);color:var(--mute);letter-spacing:0}
+.nameedit{font:800 24px/1 var(--display);letter-spacing:-.02em;background:var(--bg);border:1px solid var(--ink);border-radius:6px;padding:4px 8px;outline:0;width:min(320px,60vw);color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:8px 14px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--accent);border-color:var(--accent)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:default}
+.notice{padding:10px 24px;background:var(--wash);font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
+.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:16px 24px}
+.field{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:38px}
+.field:focus-within{border-color:var(--ink)}
+.tools .search{flex:1 1 260px;display:flex;gap:8px;align-items:center}
+.tools .search input{flex:1;border:0;background:none;outline:0;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:8px 12px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 24px 8px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip b{font:500 11px var(--mono);margin-left:6px;opacity:.7}
+main{flex:1;padding:8px 24px 64px}
+.count{font:500 12px var(--mono);color:var(--mute);margin:8px 0 14px;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;cursor:pointer;transition:transform .12s,border-color .12s}
+.card:hover{transform:translateY(-2px);border-color:var(--ink)}
+.cover{aspect-ratio:4/3;background-size:cover;background-position:center;position:relative;display:flex;align-items:flex-end;padding:10px;overflow:hidden}
+.cover .big{font:800 52px/.9 var(--display);color:rgba(255,255,255,.92);letter-spacing:-.04em;mix-blend-mode:normal;text-shadow:0 2px 0 rgba(0,0,0,.12)}
+.call{position:absolute;top:8px;left:8px;font:500 11px var(--mono);background:var(--surface);color:var(--ink);padding:2px 6px;border-radius:3px}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ttl{font:800 17px/1.2 var(--display);letter-spacing:-.01em;text-wrap:balance}
+.by{font-size:13px;color:var(--mute)}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;align-items:center}
+.tag{font:500 11px var(--mono);border:1px solid var(--line);border-radius:3px;padding:1px 6px;color:var(--mute)}
+.tag.host{background:var(--wash);color:var(--ink);border-color:transparent}
+.tag.bad{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+/* list view */
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.row{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;width:100%}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--wash)}
+.row .cover{width:64px;aspect-ratio:1;border-radius:4px;padding:0;align-items:center;justify-content:center}
+.row .cover .big{font-size:24px}
+.row .meta{margin:0;padding:0;justify-content:flex-end}
+/* panel */
+.scrim{position:fixed;inset:0;background:rgba(10,12,16,.45);display:none;z-index:20}
+.scrim.on{display:block}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--surface);border-left:1px solid var(--line);z-index:30;transform:translateX(102%);transition:transform .2s;display:flex;flex-direction:column}
+.panel.on{transform:none}
+@media (prefers-reduced-motion:reduce){.panel,.card{transition:none}}
+.phead{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);font:500 12px var(--mono);color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.pbody{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+.pbody .cover{border-radius:8px;aspect-ratio:16/10}
+.pbody h2{font:800 30px/1.1 var(--display);letter-spacing:-.02em;text-wrap:balance}
+dl{display:grid;grid-template-columns:110px 1fr;gap:10px 14px;font-size:14px}
+dt{color:var(--mute);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.03em;padding-top:2px}
+dd{margin:0;overflow-wrap:anywhere}
+.notes{white-space:pre-wrap;color:var(--ink)}
+.pfoot{display:flex;gap:10px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line);align-items:center}
+.pfoot .sp{margin-left:auto}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:14px}
+label.f small{font-weight:400;color:var(--mute)}
+.f input,.f select,.f textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px;outline:0;width:100%}
+.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--ink)}
+.f textarea{min-height:84px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.thumbrow{display:flex;gap:14px;align-items:center}
+.thumbrow .cover{width:120px;aspect-ratio:4/3;border-radius:6px;padding:6px;flex:none}
+.thumbrow .cover .big{font-size:28px}
+.err{color:var(--accent);font-size:13px;min-height:18px}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:48px 24px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;background:var(--surface)}
+.empty h3{font:800 22px var(--display)}
+.empty p{color:var(--mute);max-width:46ch}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;z-index:50;font-size:14px;max-width:90vw}
+textarea.mono{font:13px/1.4 var(--mono);min-height:180px}
+@media (max-width:560px){header.top,.tools,.chips,main{padding-left:16px;padding-right:16px}.two{grid-template-columns:1fr}dl{grid-template-columns:1fr}.row{grid-template-columns:48px 1fr}.row .meta{grid-column:1/-1;justify-content:flex-start}.row .cover{width:48px}}
+.needauth{display:none!important}
+body.authed .needauth{display:inline-flex!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo"><span id="siteName">The Stacks</span><button class="btn sm needauth" id="btnRename" type="button" aria-label="Rename this site">Rename</button><small id="tally">0 items</small></div>
+    <button class="btn needauth" id="btnBackup" type="button">Backup / import</button>
+    <button class="btn" id="btnAuth" type="button">Sign in</button>
+    <button class="btn pri needauth" id="btnAdd" type="button">+ Add item</button>
+  </header>
+  <div class="notice" id="notice" hidden></div>
+  <div class="tools">
+    <label class="field search" for="q"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Search titles, creators, tags, notes"></label>
+    <select class="field" id="sort" aria-label="Sort by">
+      <option value="updated">Recently updated</option><option value="created">Recently added</option><option value="title">Title A to Z</option><option value="creators">Creator A to Z</option>
+    </select>
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" id="vGrid" aria-pressed="true">Grid</button><button type="button" id="vList" aria-pressed="false">List</button>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <main><div class="count" id="count"></div><div id="out"></div></main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Item details"></aside>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hash=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,11);
+const okUrl=u=>/^https?:\/\/\S+$/i.test(u||"");
+const HOSTS=[["drive.google","Google Drive"],["docs.google","Google Docs"],["mediafire","MediaFire"],["mega.nz","MEGA"],["mega.io","MEGA"],["dropbox","Dropbox"],["github","GitHub"],["gamebanana","GameBanana"],["itch.io","itch.io"],["archive.org","Internet Archive"],["onedrive","OneDrive"],["1drv.ms","OneDrive"]];
+const hostOf=u=>{for(const[k,v]of HOSTS)if(u.includes(k))return v;try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return"Link"}};
+const fmtDate=t=>t?new Date(t).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}):"";
+const newId=()=>"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+
+/* ---------- setup ---------- */
+const CFG=window.STACKS_CONFIG||{};
+const LS="thestacks.local";
+let sb=null,session=null,items=[],loaded=false,local=false,siteName=CFG.defaultName||"The Stacks";
+
+/* ---------- site name ---------- */
+function applyName(){const s=$("siteName");if(s)s.textContent=siteName;document.title=siteName}
+async function saveName(v){
+  const n=v.trim().slice(0,60);if(!n||n===siteName)return;
+  if(local){siteName=n;try{localStorage.setItem(LS+".name",n)}catch(e){}applyName();return}
+  const {error}=await sb.from("settings").upsert({key:"site_name",value:n});
+  if(error)throw error;siteName=n;applyName();
+}
+function startRename(){
+  const sp=$("siteName"),inp=document.createElement("input");
+  inp.value=siteName;inp.maxLength=60;inp.className="nameedit";inp.setAttribute("aria-label","Site name");
+  sp.replaceWith(inp);inp.focus();inp.select();let done=false;
+  const fin=async ok=>{if(done)return;done=true;const v=inp.value,s=document.createElement("span");s.id="siteName";inp.replaceWith(s);applyName();
+    if(ok){try{await saveName(v)}catch(e){toast("Could not rename. Sign in first.")}}};
+  inp.onkeydown=e=>{if(e.key==="Enter")fin(true);if(e.key==="Escape")fin(false)};
+  inp.onblur=()=>fin(true);
+}
+
+/* ---------- storage: Supabase, or this browser if config.js is not filled in ---------- */
+const toRow=it=>({id:it.id,title:it.title,creators:it.creators||"",url:it.url||"",category:it.category||"",tags:it.tags||[],notes:it.notes||"",thumb:it.thumb||"",broken:!!it.broken,created:it.created,updated:it.updated});
+const fromRow=r=>({...r,tags:r.tags||[],created:+r.created,updated:+r.updated});
+const store={
+  async init(){
+    if(!CFG.supabaseUrl||!CFG.supabaseKey||/YOUR-/.test(CFG.supabaseUrl+CFG.supabaseKey)||!window.supabase)return fallbackLocal();
+    sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+    const {data}=await sb.auth.getSession();setSession(data.session);
+    sb.auth.onAuthStateChange((_e,s)=>setSession(s));
+    await store.load();
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)store.load()});
+    setInterval(()=>{if(!document.hidden)store.load()},30000);
+  },
+  async load(){
+    const [a,b]=await Promise.all([sb.from("items").select("*"),sb.from("settings").select("*").eq("key","site_name").maybeSingle()]);
+    loaded=true;
+    if(a.error){setNotice("Could not load the archive. Check config.js and that schema.sql has been run.");render();return}
+    items=a.data.map(fromRow);
+    if(b.data&&b.data.value){siteName=b.data.value;applyName()}
+    setNotice("");render();
+  },
+  async put(it){
+    if(local){const i=items.findIndex(x=>x.id===it.id);i>=0?items[i]=it:items.unshift(it);saveLocal();render();return}
+    const {error}=await sb.from("items").upsert(toRow(it));if(error)throw error;
+    const i=items.findIndex(x=>x.id===it.id);i>=0?items[i]=it:items.unshift(it);render();
+  },
+  async del(id){
+    if(local){items=items.filter(x=>x.id!==id);saveLocal();render();return}
+    const {error}=await sb.from("items").delete().eq("id",id);if(error)throw error;
+    items=items.filter(x=>x.id!==id);render();
+  }
+};
+function fallbackLocal(){
+  local=true;
+  try{items=JSON.parse(localStorage.getItem(LS))||[]}catch(e){items=[]}
+  try{const n=localStorage.getItem(LS+".name");if(n){siteName=n;applyName()}}catch(e){}
+  document.body.classList.add("authed");$("btnAuth").hidden=true;
+  loaded=true;setNotice("Demo mode: config.js is not filled in, so entries are saved only in this browser.");render();
+}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){toast("This browser would not save the change.")}}
+function setNotice(t){const n=$("notice");n.textContent=t;n.hidden=!t}
+async function guard(fn){try{await fn()}catch(e){toast(session||local?"Could not save. Try again.":"Sign in to make changes.");throw e}}
+
+/* ---------- sign in (email link, invited people only) ---------- */
+function setSession(s){
+  session=s;document.body.classList.toggle("authed",!!s);
+  $("btnAuth").textContent=s?"Sign out":"Sign in";
+  if(loaded)render();
+}
+function openAuth(){
+  $("panel").innerHTML=`<div class="phead"><span>Sign in</span><button class="btn sm" type="button" id="aClose">Close</button></div>
+  <form id="aForm" style="display:contents" novalidate><div class="pbody">
+   <p class="by">Everyone can browse. To add or edit, sign in with the email you were invited with. You will get a link, no password needed.</p>
+   <label class="f" for="aEmail">Email<input id="aEmail" type="email" autocomplete="email" required></label>
+   <div class="err" id="aErr" role="alert"></div></div>
+   <div class="pfoot"><button class="btn pri" type="submit">Email me a sign-in link</button></div></form>`;
+  $("aClose").onclick=closePanel;
+  $("aForm").onsubmit=async e=>{
+    e.preventDefault();const em=$("aEmail").value.trim(),err=$("aErr");err.textContent="";
+    if(!/^\S+@\S+\.\S+$/.test(em)){err.textContent="Enter a valid email address.";return}
+    const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+    if(error){err.textContent=/not allowed|signups/i.test(error.message)?"That email is not on the invite list. Ask the owner to invite you.":"Could not send the link: "+error.message;return}
+    $("aForm").innerHTML='<div class="pbody"><p>Check your inbox for the sign-in link, then open it on this device.</p></div>';
+  };
+  openPanel();$("aEmail").focus();
+}
+
+/* ---------- state ---------- */
+const st={q:"",cat:"",sort:"updated",view:"grid",open:null,mode:"view"};
+const calln=it=>{const idx=[...items].sort((a,b)=>(a.created||0)-(b.created||0)).findIndex(x=>x.id===it.id);return "No. "+String(idx+1).padStart(3,"0")};
+
+function coverStyle(it){
+  if(it.thumb&&/^data:image\//.test(it.thumb))return `background-image:url('${it.thumb}')`;
+  const h=hash(it.title||"x")%360;
+  return `background:linear-gradient(135deg,hsl(${h} 62% 46%),hsl(${(h+48)%360} 70% 32%))`;
+}
+const initials=it=>it.thumb?"":esc((it.title||"?").trim().slice(0,2));
+const cover=(it,extra="")=>`<div class="cover" style="${coverStyle(it)}"><span class="big">${initials(it)}</span>${extra}</div>`;
+
+/* ---------- render ---------- */
+function filtered(){
+  const q=st.q.trim().toLowerCase();
+  let L=items.filter(i=>(!st.cat||i.category===st.cat)&&(!q||[i.title,i.creators,i.category,(i.tags||[]).join(" "),i.notes].join(" ").toLowerCase().includes(q)));
+  const k=st.sort;
+  L.sort((a,b)=>k==="title"||k==="creators"?String(a[k]||"").localeCompare(String(b[k]||""),undefined,{sensitivity:"base"}):(b[k]||0)-(a[k]||0));
+  return L;
+}
+function render(){
+  $("tally").textContent=items.length+(items.length===1?" item":" items");
+  const cats=[...new Set(items.map(i=>i.category).filter(Boolean))].sort();
+  if(st.cat&&!cats.includes(st.cat))st.cat="";
+  $("chips").innerHTML=items.length?`<button class="chip" type="button" data-cat="" aria-pressed="${!st.cat}">All<b>${items.length}</b></button>`+cats.map(c=>`<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${st.cat===c}">${esc(c)}<b>${items.filter(i=>i.category===c).length}</b></button>`).join(""):"";
+  const out=$("out");
+  if(!loaded){out.innerHTML='<div class="empty"><p>Loading your shelf…</p></div>';$("count").textContent="";return}
+  if(!items.length){
+    $("count").textContent="";
+    out.innerHTML=`<div class="empty"><h3>The shelf is empty</h3><p>Add a link to a file hosted on Google Drive, MediaFire, MEGA or anywhere else, with a title, creators and a cover image. You can edit or remove any entry later.</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn pri" type="button" id="emptyAdd">+ Add item</button><button class="btn" type="button" id="emptyDemo">Load 4 example entries</button></div></div>`;
+    $("emptyAdd").onclick=()=>openForm();$("emptyDemo").onclick=loadDemo;return;
+  }
+  const L=filtered();
+  $("count").textContent=L.length===items.length?`${L.length} entries`:`${L.length} of ${items.length} entries`;
+  if(!L.length){out.innerHTML='<div class="empty"><h3>No matches</h3><p>Try a different search or clear the category filter.</p></div>';return}
+  out.innerHTML=st.view==="grid"
+   ?`<div class="grid">${L.map(i=>`<button class="card" type="button" data-id="${esc(i.id)}">${cover(i,`<span class="call">${calln(i)}</span>`)}<div class="body"><div class="ttl">${esc(i.title)}</div><div class="by">by ${esc(i.creators||"unknown")}</div><div class="meta">${i.category?`<span class="tag">${esc(i.category)}</span>`:""}${okUrl(i.url)?`<span class="tag host">${esc(hostOf(i.url))}</span>`:""}${i.broken?'<span class="tag bad">link broken</span>':""}</div></div></button>`).join("")}</div>`
+   :`<div class="list">${L.map(i=>`<button class="row" type="button" data-id="${esc(i.id)}">${cover(i)}<div><div class="ttl">${esc(i.title)}</div><div class="by">${calln(i)} · by ${esc(i.creators||"unknown")}</div></div><div class="meta">${i.category?`<span class="tag">${esc(i.category)}</span>`:""}${okUrl(i.url)?`<span class="tag host">${esc(hostOf(i.url))}</span>`:""}${i.broken?'<span class="tag bad">link broken</span>':""}</div></button>`).join("")}</div>`;
+  if(st.open&&st.mode==="view")showItem(st.open,true);
+}
+
+/* ---------- panel ---------- */
+let lastFocus=null;
+function openPanel(){lastFocus=document.activeElement;$("panel").classList.add("on");$("scrim").classList.add("on");$("panel").setAttribute("aria-hidden","false")}
+function closePanel(){$("panel").classList.remove("on");$("scrim").classList.remove("on");$("panel").setAttribute("aria-hidden","true");st.open=null;st.mode="view";lastFocus&&lastFocus.focus&&lastFocus.focus()}
+function showItem(id,keep){
+  const it=items.find(x=>x.id===id);if(!it){closePanel();return}
+  st.open=id;st.mode="view";
+  const p=$("panel");
+  p.innerHTML=`<div class="phead"><span>${calln(it)}</span><button class="btn sm" type="button" id="pClose">Close</button></div>
+  <div class="pbody">${cover(it)}<h2>${esc(it.title)}</h2>
+   <dl><dt>Creator</dt><dd>${esc(it.creators||"Unknown")}</dd>
+   ${it.category?`<dt>Category</dt><dd>${esc(it.category)}</dd>`:""}
+   ${okUrl(it.url)?`<dt>Hosted on</dt><dd>${esc(hostOf(it.url))}${it.broken?' <span class="tag bad">marked broken</span>':""}</dd>`:""}
+   ${(it.tags||[]).length?`<dt>Tags</dt><dd>${it.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}</dd>`:""}
+   <dt>Added</dt><dd>${fmtDate(it.created)}</dd><dt>Updated</dt><dd>${fmtDate(it.updated)}</dd></dl>
+   ${it.notes?`<div class="notes">${esc(it.notes)}</div>`:""}</div>
+  <div class="pfoot">${okUrl(it.url)?`<a class="btn pri" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Open download link</a>`:""}
+   <button class="btn needauth" type="button" id="pEdit">Edit</button>
+   <button class="btn sm sp needauth" type="button" id="pBroken">${it.broken?"Mark link working":"Mark link broken"}</button>
+   <button class="btn sm danger needauth" type="button" id="pDel">Delete</button></div>`;
+  $("pClose").onclick=closePanel;
+  $("pEdit").onclick=()=>openForm(it);
+  $("pBroken").onclick=()=>guard(()=>store.put({...it,broken:!it.broken,updated:Date.now()}));
+  $("pDel").onclick=()=>{const b=$("pDel");if(b.dataset.s){guard(async()=>{await store.del(it.id);closePanel();toast("Deleted")})}else{b.dataset.s=1;b.textContent="Click again to delete";setTimeout(()=>{b.dataset.s="";b.textContent="Delete"},3500)}};
+  if(!keep){openPanel();$("pClose").focus()}
+}
+let draftThumb=null;
+function openForm(it){
+  const edit=!!it;it=it||{};draftThumb=it.thumb||"";st.mode="form";st.open=it.id||null;
+  const cats=[...new Set(["Project files","Mods","Audio","Art","Tools",...items.map(i=>i.category).filter(Boolean)])];
+  const p=$("panel");
+  p.innerHTML=`<form id="form" style="display:contents" novalidate>
+  <div class="phead"><span>${edit?"Edit "+calln(it):"New item"}</span><button class="btn sm" type="button" id="fClose">Cancel</button></div>
+  <div class="pbody">
+   <label class="f" for="fTitle">Title<input id="fTitle" required maxlength="140" value="${esc(it.title||"")}"></label>
+   <label class="f" for="fBy">Original creator(s)<small>Separate several with commas or slashes.</small><input id="fBy" maxlength="200" value="${esc(it.creators||"")}"></label>
+   <label class="f" for="fUrl">Download link<small>Google Drive, MediaFire, MEGA, Dropbox or any https link.</small><input id="fUrl" type="url" placeholder="https://" value="${esc(it.url||"")}"></label>
+   <div class="two">
+    <label class="f" for="fCat">Category<input id="fCat" list="catlist" maxlength="40" value="${esc(it.category||"")}"><datalist id="catlist">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+    <label class="f" for="fTags">Tags<small>Comma separated</small><input id="fTags" value="${esc((it.tags||[]).join(", "))}"></label>
+   </div>
+   <div class="f"><span style="font-weight:500">Thumbnail</span><div class="thumbrow"><div class="cover" id="fCover" style="${coverStyle({title:it.title||"x",thumb:draftThumb})}"><span class="big">${draftThumb?"":"Aa"}</span></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><input id="fFile" type="file" accept="image/*" hidden><button class="btn sm" type="button" id="fPick">Upload image</button><button class="btn sm" type="button" id="fClear">Use generated cover</button><small style="color:var(--mute)">Images are resized and stored with the entry.</small></div></div></div>
+   <label class="f" for="fNotes">Notes<textarea id="fNotes" maxlength="2000">${esc(it.notes||"")}</textarea></label>
+   <div class="err" id="fErr" role="alert"></div>
+  </div>
+  <div class="pfoot"><button class="btn pri" type="submit">${edit?"Save changes":"Add to shelf"}</button></div></form>`;
+  $("fClose").onclick=()=>edit?showItem(it.id):closePanel();
+  $("fPick").onclick=()=>$("fFile").click();
+  $("fClear").onclick=()=>{draftThumb="";refreshCover()};
+  $("fTitle").addEventListener("input",refreshCover);
+  $("fFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{draftThumb=await shrink(f);refreshCover()}catch(x){$("fErr").textContent="That file could not be read as an image."}};
+  $("form").onsubmit=async e=>{
+    e.preventDefault();const err=$("fErr");err.textContent="";
+    const title=$("fTitle").value.trim(),url=$("fUrl").value.trim();
+    if(!title){err.textContent="Enter a title.";$("fTitle").focus();return}
+    if(url&&!okUrl(url)){err.textContent="The link must start with http:// or https://.";$("fUrl").focus();return}
+    const now=Date.now();
+    const rec={id:it.id||newId(),title,creators:$("fBy").value.trim(),url,category:$("fCat").value.trim(),
+      tags:$("fTags").value.split(",").map(t=>t.trim()).filter(Boolean),notes:$("fNotes").value.trim(),thumb:draftThumb,
+      broken:it.broken||false,created:it.created||now,updated:now};
+    try{await guard(()=>store.put(rec));toast(edit?"Changes saved":"Added to the shelf");showItem(rec.id)}catch(x){err.textContent="Could not save. Try again."}
+  };
+  openPanel();$("fTitle").focus();
+}
+function refreshCover(){const c=$("fCover");if(!c)return;const t={title:$("fTitle").value||"x",thumb:draftThumb};c.setAttribute("style",coverStyle(t));c.firstElementChild.textContent=draftThumb?"":(($("fTitle").value||"Aa").trim().slice(0,2))}
+function shrink(file){return new Promise((res,rej)=>{
+  const fr=new FileReader();fr.onerror=rej;
+  fr.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{
+    const W=720,s=Math.min(1,W/img.width),w=Math.round(img.width*s),h=Math.round(img.height*s);
+    const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
+    let q=.82,d=c.toDataURL("image/jpeg",q);while(d.length>170000&&q>.35){q-=.1;d=c.toDataURL("image/jpeg",q)}
+    d.length>200000?rej(new Error("big")):res(d)};img.src=fr.result};
+  fr.readAsDataURL(file)})}
+
+/* ---------- backup / import ---------- */
+function openBackup(){
+  const json=JSON.stringify(items,null,1);
+  $("panel").innerHTML=`<div class="phead"><span>Backup / import</span><button class="btn sm" type="button" id="bClose">Close</button></div>
+  <div class="pbody"><p class="by">Copy this text somewhere safe, or save it as a file. To restore or merge, paste a backup below and import.</p>
+   <label class="f" for="bText">Backup data<textarea class="mono" id="bText">${esc(json)}</textarea></label>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="bCopy">Copy</button><button class="btn" type="button" id="bSave" hidden>Save as file</button><button class="btn pri" type="button" id="bImport">Import pasted data</button></div>
+   <div class="err" id="bErr" role="alert"></div></div>`;
+  $("bClose").onclick=closePanel;
+  $("bCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("bText").value);toast("Copied")}catch(e){$("bText").select();toast("Press Ctrl+C to copy")}};
+  $("bSave").hidden=false;$("bSave").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([json],{type:"application/json"}));a.download="stacks-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  $("bImport").onclick=async()=>{
+    const err=$("bErr");err.textContent="";let arr;
+    try{arr=JSON.parse($("bText").value);if(!Array.isArray(arr))throw 0}catch(e){err.textContent="That is not valid backup data. Paste the full text you copied earlier.";return}
+    let n=0;
+    try{for(const r of arr){if(!r||typeof r.title!=="string")continue;
+      const rec={id:typeof r.id==="string"&&/^[\w.-]+$/.test(r.id)?r.id:newId(),title:r.title.slice(0,140),creators:String(r.creators||"").slice(0,200),url:okUrl(r.url)?r.url:"",category:String(r.category||"").slice(0,40),
+        tags:Array.isArray(r.tags)?r.tags.map(String).slice(0,20):[],notes:String(r.notes||"").slice(0,2000),thumb:/^data:image\//.test(r.thumb||"")?r.thumb:"",broken:!!r.broken,created:+r.created||Date.now(),updated:+r.updated||Date.now()};
+      await guard(()=>store.put(rec));n++}
+      toast(`Imported ${n} item${n===1?"":"s"}`);closePanel()}catch(e){err.textContent="Import stopped part way. Check access and try again."}
+  };
+  openPanel();
+}
+async function loadDemo(){
+  const now=Date.now(),D=864e5;
+  const ex=[
+   ["Neon Skyline (Remix)","Nova, Kite","https://www.mediafire.com/file/example1","Project files","remix, synthwave","Example entry. Replace with your own."],
+   ["Pixel Garden Sprite Pack","Lumi","https://drive.google.com/file/d/example2","Art","pixel, sprites","Example entry."],
+   ["Midnight Drive","Kite","https://mega.nz/file/example3","Audio","ost, loop","Example entry."],
+   ["Chart Converter Tool","Nova / Lumi","https://github.com/example/converter","Tools","utility","Example entry."]];
+  try{for(let i=0;i<ex.length;i++){const e=ex[i];await guard(()=>store.put({id:newId(),title:e[0],creators:e[1],url:e[2],category:e[3],tags:e[4].split(", "),notes:e[5],thumb:"",broken:false,created:now-(ex.length-i)*D,updated:now-(ex.length-i)*D/2}))}}catch(e){}
+}
+
+/* ---------- events ---------- */
+$("btnAdd").onclick=()=>openForm();
+$("btnRename").onclick=startRename;
+$("btnAuth").onclick=()=>{if(session){sb.auth.signOut()}else openAuth()};
+$("btnBackup").onclick=openBackup;
+$("scrim").onclick=closePanel;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("panel").classList.contains("on"))closePanel()});
+$("q").oninput=e=>{st.q=e.target.value;render()};
+$("sort").onchange=e=>{st.sort=e.target.value;render()};
+function setView(v){st.view=v;$("vGrid").setAttribute("aria-pressed",v==="grid");$("vList").setAttribute("aria-pressed",v==="list");render()}
+$("vGrid").onclick=()=>setView("grid");$("vList").onclick=()=>setView("list");
+$("chips").onclick=e=>{const b=e.target.closest("[data-cat]");if(b){st.cat=b.dataset.cat;render()}};
+$("out").onclick=e=>{const b=e.target.closest("[data-id]");if(b)showItem(b.dataset.id)};
+render();store.init();
+</script>
+</body>
+</html>
