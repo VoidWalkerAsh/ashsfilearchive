@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: a catalogue shelf. Top bar, filter rail, cards numbered like library call numbers, slide-in panel for view/edit. */
 :root{
   --bg:#eceef2; --surface:#ffffff; --ink:#14181f; --mute:#5d6675; --line:#d5d9e1; --accent:#d8381d; --accent-ink:#ffffff; --wash:#e2e5ec;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -62,7 +61,6 @@ main{flex:1;padding:8px 24px 64px}
 .tag{font:500 11px var(--mono);border:1px solid var(--line);border-radius:3px;padding:1px 6px;color:var(--mute)}
 .tag.host{background:var(--wash);color:var(--ink);border-color:transparent}
 .tag.bad{background:var(--accent);color:var(--accent-ink);border-color:transparent}
-/* list view */
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;width:100%}
 .row:last-child{border-bottom:0}
@@ -70,7 +68,6 @@ main{flex:1;padding:8px 24px 64px}
 .row .cover{width:64px;aspect-ratio:1;border-radius:4px;padding:0;align-items:center;justify-content:center}
 .row .cover .big{font-size:24px}
 .row .meta{margin:0;padding:0;justify-content:flex-end}
-/* panel */
 .scrim{position:fixed;inset:0;background:rgba(10,12,16,.45);display:none;z-index:20}
 .scrim.on{display:block}
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--surface);border-left:1px solid var(--line);z-index:30;transform:translateX(102%);transition:transform .2s;display:flex;flex-direction:column}
@@ -136,7 +133,6 @@ body.authed .needauth{display:inline-flex!important}
 <script src="config.js"></script>
 <script>
 "use strict";
-/* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hash=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,11);
@@ -147,12 +143,10 @@ const fmtDate=t=>t?new Date(t).toLocaleDateString(undefined,{year:"numeric",mont
 const newId=()=>"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
 
-/* ---------- setup ---------- */
 const CFG=window.STACKS_CONFIG||{};
 const LS="thestacks.local";
 let sb=null,session=null,items=[],loaded=false,local=false,siteName=CFG.defaultName||"The Stacks";
 
-/* ---------- site name ---------- */
 function applyName(){const s=$("siteName");if(s)s.textContent=siteName;document.title=siteName}
 async function saveName(v){
   const n=v.trim().slice(0,60);if(!n||n===siteName)return;
@@ -170,7 +164,6 @@ function startRename(){
   inp.onblur=()=>fin(true);
 }
 
-/* ---------- storage: Supabase, or this browser if config.js is not filled in ---------- */
 const toRow=it=>({id:it.id,title:it.title,creators:it.creators||"",url:it.url||"",category:it.category||"",tags:it.tags||[],notes:it.notes||"",thumb:it.thumb||"",broken:!!it.broken,created:it.created,updated:it.updated});
 const fromRow=r=>({...r,tags:r.tags||[],created:+r.created,updated:+r.updated});
 const store={
@@ -213,7 +206,6 @@ function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e)
 function setNotice(t){const n=$("notice");n.textContent=t;n.hidden=!t}
 async function guard(fn){try{await fn()}catch(e){toast(session||local?"Could not save. Try again.":"Sign in to make changes.");throw e}}
 
-/* ---------- sign in (email link, invited people only) ---------- */
 function setSession(s){
   session=s;document.body.classList.toggle("authed",!!s);
   $("btnAuth").textContent=s?"Sign out":"Sign in";
@@ -237,7 +229,6 @@ function openAuth(){
   openPanel();$("aEmail").focus();
 }
 
-/* ---------- state ---------- */
 const st={q:"",cat:"",sort:"updated",view:"grid",open:null,mode:"view"};
 const calln=it=>{const idx=[...items].sort((a,b)=>(a.created||0)-(b.created||0)).findIndex(x=>x.id===it.id);return "No. "+String(idx+1).padStart(3,"0")};
 
@@ -249,7 +240,6 @@ function coverStyle(it){
 const initials=it=>it.thumb?"":esc((it.title||"?").trim().slice(0,2));
 const cover=(it,extra="")=>`<div class="cover" style="${coverStyle(it)}"><span class="big">${initials(it)}</span>${extra}</div>`;
 
-/* ---------- render ---------- */
 function filtered(){
   const q=st.q.trim().toLowerCase();
   let L=items.filter(i=>(!st.cat||i.category===st.cat)&&(!q||[i.title,i.creators,i.category,(i.tags||[]).join(" "),i.notes].join(" ").toLowerCase().includes(q)));
@@ -278,7 +268,6 @@ function render(){
   if(st.open&&st.mode==="view")showItem(st.open,true);
 }
 
-/* ---------- panel ---------- */
 let lastFocus=null;
 function openPanel(){lastFocus=document.activeElement;$("panel").classList.add("on");$("scrim").classList.add("on");$("panel").setAttribute("aria-hidden","false")}
 function closePanel(){$("panel").classList.remove("on");$("scrim").classList.remove("on");$("panel").setAttribute("aria-hidden","true");st.open=null;st.mode="view";lastFocus&&lastFocus.focus&&lastFocus.focus()}
@@ -353,7 +342,6 @@ function shrink(file){return new Promise((res,rej)=>{
     d.length>200000?rej(new Error("big")):res(d)};img.src=fr.result};
   fr.readAsDataURL(file)})}
 
-/* ---------- backup / import ---------- */
 function openBackup(){
   const json=JSON.stringify(items,null,1);
   $("panel").innerHTML=`<div class="phead"><span>Backup / import</span><button class="btn sm" type="button" id="bClose">Close</button></div>
@@ -386,7 +374,6 @@ async function loadDemo(){
   try{for(let i=0;i<ex.length;i++){const e=ex[i];await guard(()=>store.put({id:newId(),title:e[0],creators:e[1],url:e[2],category:e[3],tags:e[4].split(", "),notes:e[5],thumb:"",broken:false,created:now-(ex.length-i)*D,updated:now-(ex.length-i)*D/2}))}}catch(e){}
 }
 
-/* ---------- events ---------- */
 $("btnAdd").onclick=()=>openForm();
 $("btnRename").onclick=startRename;
 $("btnAuth").onclick=()=>{if(session){sb.auth.signOut()}else openAuth()};
@@ -399,7 +386,7 @@ function setView(v){st.view=v;$("vGrid").setAttribute("aria-pressed",v==="grid")
 $("vGrid").onclick=()=>setView("grid");$("vList").onclick=()=>setView("list");
 $("chips").onclick=e=>{const b=e.target.closest("[data-cat]");if(b){st.cat=b.dataset.cat;render()}};
 $("out").onclick=e=>{const b=e.target.closest("[data-id]");if(b)showItem(b.dataset.id)};
-render();store.init();
+applyName();render();store.init();
 </script>
 </body>
 </html>
